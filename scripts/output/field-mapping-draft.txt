@@ -1,0 +1,235 @@
+# KYC Client Application - Field Mapping (Complete)
+#
+# Format: "PDF_FIELD" → "Label" → db.field
+# (auto)       = computed at PDF-fill time, not a form question
+# (office-use) = staff-only, not client-facing
+#
+# Once reviewed, this drives the TypeScript mapping file.
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — HEADER
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box105" → "New Client KYC"              → kycSubmission.isNewClient (true)
+"Check Box106" → "Existing Client Annual KYC"   → kycSubmission.isNewClient (false)
+"undefined_3"  → "Date of Update"               → kycSubmission.dateOfUpdate
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — PERSONAL INFORMATION
+# ═══════════════════════════════════════════════════════════════════
+
+"1"            → "Last Name"        → personalInfo.lastName
+"2"            → "First Name"       → personalInfo.firstName
+"undefined_5"  → "Initials"         → (auto: first letter of firstName + lastName)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — CONTACT INFORMATION AND CONSENT
+# ═══════════════════════════════════════════════════════════════════
+
+"1_2"          → "Email"            → personalInfo.email
+"2_2"          → "Telephone"        → personalInfo.telephone
+"Check Box107" → "Consent to messages about my accounts"    → personalInfo.consentAccountComms
+"Check Box108" → "Consent to messages about products"       → personalInfo.consentProductComms
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — ADDRESS
+# ═══════════════════════════════════════════════════════════════════
+
+"undefined_6"  → "Street Address"   → personalInfo.address
+"City"         → "City"             → personalInfo.city
+"1_3"          → "Province"         → personalInfo.province
+"2_3"          → "Postal Code"      → personalInfo.postalCode
+"undefined_7"  → "Country"          → personalInfo.country
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — CITIZENSHIP & TAX
+# ═══════════════════════════════════════════════════════════════════
+
+"Citizenship"                    → "Citizenship"       → personalInfo.citizenship
+"Tax Residence if not Canada"    → "Tax Residence"     → personalInfo.taxResidence
+"Text2"                          → "Foreign Tax ID"    → personalInfo.foreignTaxId
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — IDENTIFICATION
+# ═══════════════════════════════════════════════════════════════════
+
+"undefined_8"                → "SIN"                    → personalInfo.sin
+"Drivers License Number"     → "Driver's License"       → personalInfo.driversLicense
+"Issuing Jurisdiction"       → "Issuing Province"       → personalInfo.issuingProvince
+"Date of Birth DDMMMYYYY"   → "Date of Birth"          → personalInfo.dateOfBirth
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — EMPLOYMENT
+# ═══════════════════════════════════════════════════════════════════
+
+"Text1"                          → "Occupation"                → personalInfo.occupation
+"Name of EmployerBusiness"       → "Employer"                  → personalInfo.employer
+"If you are selfemployed what is your business name" → "Self-Employed Business Name" → personalInfo.selfEmployedBusiness
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — FAMILY
+# ═══════════════════════════════════════════════════════════════════
+
+"Civil StatusFamily Situation Ex Married Single etc" → "Civil Status"       → personalInfo.civilStatus
+"Number of Dependents"                               → "Dependents"         → personalInfo.dependents
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — JOINT ACCOUNT
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box109" → "Is this a Joint Account? — Yes"       → jointAccount (exists = yes)
+"Check Box112" → "Is this a Joint Account? — No"        → jointAccount (no record = no)
+"undefined_11" → "Joint Account Last Name"               → jointAccount.holderLastName
+"undefined"    → "Joint Account First Name"              → jointAccount.holderFirstName
+"undefined_12" → "Joint Account Initials"                → (auto: first letter of first + last name)
+"Check Box113" → "Right of Survivorship? — Yes"          → jointAccount.rightOfSurvivorship (true)
+"Check Box114" → "Right of Survivorship? — No"           → jointAccount.rightOfSurvivorship (false)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 1 — THIRD PARTY
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box115" → "Third party authorized to transact? — Yes"   → thirdParty (exists = yes)
+"Check Box118" → "Third party authorized to transact? — No"    → thirdParty (no record = no)
+"If yes provide third party information 1" → "3rd Party Last Name"  → thirdParty.lastName
+"If yes provide third party information 2" → "3rd Party First Name" → thirdParty.firstName
+"undefined_10" → "3rd Party Initials"       → (auto: first letter of first + last name)
+"undefined_13" → "3rd Party Street Address" → thirdParty.address
+"City_2"       → "3rd Party City"           → thirdParty.city
+"Country"      → "3rd Party Country"        → thirdParty.country
+"1_4"          → "3rd Party Province"       → thirdParty.province
+"2_4"          → "3rd Party Postal Code"    → thirdParty.postalCode
+"Check Box119" → "3rd party has financial interest? — Yes"  → thirdParty.hasFinancialInterest (true)
+"Check Box120" → "3rd party has financial interest? — No"   → thirdParty.hasFinancialInterest (false)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 2 — OTHER DECLARATIONS
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box121" → "Are you/family a PEFP, PEDP, or HIO? — Yes"  → consentInfo (isPEFP || isPEDP || isHIO)
+"Check Box122" → "Are you/family a PEFP, PEDP, or HIO? — No"   → consentInfo (all false)
+"Check Box123" → "Director/officer/insider of reporting issuer? — Yes" → consentInfo.isReportingInsider (true)
+"Check Box124" → "Director/officer/insider of reporting issuer? — No"  → consentInfo.isReportingInsider (false)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 2 — FOR OFFICE USE (staff-only, not on client form)
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box125" → "Make a copy of SIN card"                    → (office-use)
+"Check Box126" → "Make a copy of driver's license/passport"   → (office-use)
+"Check Box127" → "If foreign citizen, obtain full details"    → (office-use)
+"Check Box128" → "Complete separate app for joint account"    → (office-use)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 2 — INCOME INFORMATION
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box129" → "With Spouse"      → financialInfo.withSpouse (true)
+"Check Box130" → "Without Spouse"   → financialInfo.withSpouse (false)
+"Annual Income"                                  → "Annual Income"          → financialInfo.annualIncome
+"Net worth"                                      → "Net Worth"             → financialInfo.netWorth
+"Net financial assets not including real estate"  → "Net Financial Assets"  → financialInfo.netFinancialAssets
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 2 — CURRENT INVESTMENT ALLOCATION
+# ═══════════════════════════════════════════════════════════════════
+
+"Equities"     → "Equities %"       → financialInfo.equitiesPercent
+"Money"        → "Cash %"           → financialInfo.cashPercent
+"Fixed Income" → "Fixed Income %"   → financialInfo.fixedIncomePercent
+"Real estate"  → "Real Estate %"    → financialInfo.realEstatePercent
+"Other"        → "Other %"          → financialInfo.otherPercent
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 2 — INVESTMENT HISTORY
+# ═══════════════════════════════════════════════════════════════════
+
+"derivatives"  → "Investment Products Purchased in the Past" → investmentExperience.products
+"Check Box131" → "Portfolio concentrated (>10% single issuer)? — Yes" → investmentExperience.portfolioConcentration (true)
+"Check Box132" → "Portfolio concentrated (>10% single issuer)? — No"  → investmentExperience.portfolioConcentration (false)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 2 — FINANCIAL GOALS
+# ═══════════════════════════════════════════════════════════════════
+
+"What are your current short term liquidity needs"              → "Short Term Financial Needs"     → investmentExperience.shortTermGoals
+"What do you intend to use this investment for"                 → "Investment Intent"              → investmentExperience.investmentIntent
+"explain your long term invetment goals"                        → "Long Term Investment Goals"     → investmentExperience.longTermGoals
+
+# Investment goals require products that provide:
+"Check Box133" → "Regular Payments"       → investmentExperience.goalRegularPayments
+"Check Box136" → "Capital Appreciation"   → investmentExperience.goalCapitalAppreciation
+"Check Box4"   → "Capital Preservation"   → investmentExperience.goalCapitalPreservation
+
+# Investment horizon:
+"Check Box135" → "1-5 years"      → investmentExperience.timeHorizon ("1-5")
+"Check Box150" → "5-10 years"     → investmentExperience.timeHorizon ("5-10")
+"Check Box151" → "Over 10 years"  → investmentExperience.timeHorizon ("10+")
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 3 — RISK TOLERANCE
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box160" → "Risk Tolerance — Low"      → riskProfile.riskTolerance (LOW)
+"Check Box161" → "Risk Tolerance — Medium"   → riskProfile.riskTolerance (MEDIUM)
+"Check Box162" → "Risk Tolerance — High"     → riskProfile.riskTolerance (HIGH)
+
+"Check Box163" → "Borrowing to invest? — Yes"  → riskProfile.borrowingToInvest (true)
+"Check Box164" → "Borrowing to invest? — No"   → riskProfile.borrowingToInvest (false)
+
+"undefined_22" → "Max Acceptable Loss %"     → riskProfile.maxAcceptableLoss
+"yrs"          → "Recovery Time (years)"     → riskProfile.recoveryTime
+
+"Check Box165" → "Financial situation can withstand total loss? — Yes" → riskProfile.canWithstandTotalLoss (true)
+"Check Box166" → "Financial situation can withstand total loss? — No"  → riskProfile.canWithstandTotalLoss (false)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 3 — SOURCE OF FUNDS
+# ═══════════════════════════════════════════════════════════════════
+
+"Text4"        → "Source of Funds"            → financialInfo.sourceOfFunds
+"Check Box1"   → "Funds from Canadian institution? — Yes" → financialInfo.fundsFromCanadianInstitution (true)
+"Check Box2"   → "Funds from Canadian institution? — No"  → financialInfo.fundsFromCanadianInstitution (false)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 3 — MONEY NEEDED TIMELINE & REDEMPTION CONCERN
+# ═══════════════════════════════════════════════════════════════════
+
+"Will you need the money..." → "Money Needed Timeline (years)" → riskProfile.moneyNeededTimeline
+"Check Box5"   → "Concern about inability to redeem? — Yes"  → riskProfile.concernAboutRedemption (true)
+"Check Box6"   → "Concern about inability to redeem? — No"   → riskProfile.concernAboutRedemption (false)
+"Text3"        → "If Yes, Why?"                               → riskProfile.concernReason
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 2 — INVESTMENT KNOWLEDGE (bottom of page 2)
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box155" → "Very limited knowledge"                  → investmentExperience.knowledgeLevel (1)
+"Check Box156" → "Basic knowledge, limited experience"     → investmentExperience.knowledgeLevel (2)
+"Check Box157" → "Good knowledge, some experience"         → investmentExperience.knowledgeLevel (3)
+"Check Box158" → "Strong knowledge, strong experience"     → investmentExperience.knowledgeLevel (4)
+"Check Box159" → "Advanced knowledge, advanced experience" → investmentExperience.knowledgeLevel (5)
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 3 — CLIENT ACKNOWLEDGMENT & SIGNATURE
+# ═══════════════════════════════════════════════════════════════════
+
+"Check Box3"  → "I confirm the information is accurate"                    → consentInfo.acknowledgment1
+"Check Box7"  → "I consent to firm collecting/disclosing my info"          → consentInfo.acknowledgment2
+"Check Box10" → "I am authorized to give instructions on this account"     → consentInfo.acknowledgment3
+"Check Box11" → "I confirm having read the Client Relationship Disclosure" → consentInfo.acknowledgment4
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 3 — TRUSTED CONTACT
+# ═══════════════════════════════════════════════════════════════════
+
+"Text5" → "Trusted Contact Name"   → trustedContact.name
+"Text6" → "Trusted Contact Phone"  → trustedContact.phone
+"Text7" → "Trusted Contact Email"  → trustedContact.email
+
+# ═══════════════════════════════════════════════════════════════════
+# PAGE 3 — SIGNATURE DATES (filled at signing, not form input)
+# ═══════════════════════════════════════════════════════════════════
+
+"Text8" → "Client Signature Date"              → (auto: signing date)
+"Text9" → "Dealing Representative Signature Date" → (auto: signing date)

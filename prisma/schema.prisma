@@ -1,0 +1,350 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════════════════════════════
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  GENERATING_PDFS
+  AWAITING_SIGNATURE
+  SIGNED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum DocumentType {
+  KYC_APPLICATION
+  FIRM_CRD
+  CHECKLIST_APPROVAL
+  SUBSCRIPTION_AGREEMENT
+  SCHEDULE_BC_F4
+  SCHEDULE_ON_AB_II
+  SCHEDULE_ON_AB_III
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ProvinceCode {
+  AB
+  BC
+  MB
+  NB
+  NL
+  NS
+  NT
+  NU
+  ON
+  PE
+  QC
+  SK
+  YT
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CORE SUBMISSION (Parent record)
+// ═══════════════════════════════════════════════════════════════════
+// Decomposition: This table only holds workflow/tracking data.
+// All form data lives in the step-specific tables below.
+
+model KycSubmission {
+  id          String           @id @default(cuid())
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  status      SubmissionStatus @default(DRAFT)
+  currentStep Int              @default(1)
+
+  // KYC type
+  isNewClient  Boolean   @default(true) // true = New Client KYC, false = Existing Client Annual KYC
+  dateOfUpdate DateTime? // Only for existing client annual updates
+
+  // Workflow tracking
+  adobeSignAgreementId String?
+  sharePointFolderId   String?
+  submittedAt          DateTime?
+  signedAt             DateTime?
+
+  // 1:1 relations to each form step
+  personalInfo         PersonalInfo?
+  financialInfo        FinancialInfo?
+  investmentExperience InvestmentExperience?
+  riskProfile          RiskProfile?
+  consentInfo          ConsentInfo?
+
+  // 1:1 optional entities (3NF: separate from consent step)
+  jointAccount   JointAccount?
+  thirdParty     ThirdParty?
+  trustedContact TrustedContact?
+
+  // 1:many relations
+  documents        Document[]
+  complianceReview ComplianceReview?
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STEP 1: Personal Information
+// ═══════════════════════════════════════════════════════════════════
+// 2NF: All fields here depend fully on "who is this person?"
+// 3NF: Address fields describe the person, employment fields describe
+//       the person — no transitive dependencies within this table.
+
+model PersonalInfo {
+  id String @id @default(cuid())
+
+  // Identity
+  firstName   String
+  lastName    String
+  middleName  String?
+  dateOfBirth DateTime
+
+  // Address
+  address    String
+  city       String
+  province   ProvinceCode
+  postalCode String
+  country    String @default("Canada")
+
+  // Contact
+  email               String
+  telephone           String
+  consentAccountComms Boolean @default(false) // Consent to messages about my/our accounts
+  consentProductComms Boolean @default(false) // Consent to messages about products and services
+
+  // Citizenship & Tax
+  citizenship  String
+  taxResidence String
+  foreignTaxId String?
+
+  // Identification
+  sin             String // TODO: encrypt at application level before production
+  driversLicense  String?
+  issuingProvince ProvinceCode? // 3NF note: depends on driversLicense existing, but keeping here for practicality
+
+  // Employment
+  occupation           String
+  employer             String?
+  selfEmployedBusiness String? // Only if self-employed
+
+  // Family
+  civilStatus String
+  dependents  Int @default(0)
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STEP 2: Financial Information
+// ═══════════════════════════════════════════════════════════════════
+// 2NF: Financial data is its own entity — it describes the client's
+//       financial position, not the submission itself.
+// Validation: allocation percentages must sum to 100 (enforced in Zod).
+
+model FinancialInfo {
+  id String @id @default(cuid())
+
+  // Income
+  annualIncome       Decimal
+  withSpouse         Boolean  @default(false) // Whether annual income includes spouse
+  annualIncomeSpouse Decimal?
+  netWorth           Decimal
+  netFinancialAssets Decimal
+
+  // Investment Allocation (must sum to 100% — validated in application layer)
+  equitiesPercent    Int
+  cashPercent        Int
+  fixedIncomePercent Int
+  realEstatePercent  Int
+  otherPercent       Int
+
+  // Source
+  sourceOfFunds                String
+  fundsFromCanadianInstitution Boolean @default(true) // Funds withdrawn from Canadian financial institution?
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STEP 3: Investment Experience
+// ═══════════════════════════════════════════════════════════════════
+// 1NF: investmentHistory was a comma-separated string — now decomposed
+//       into a separate InvestmentProduct table (one row per product).
+// 2NF: Knowledge/concentration depend on the experience profile.
+
+model InvestmentExperience {
+  id String @id @default(cuid())
+
+  knowledgeLevel         Int     // 1-5 scale (very limited → advanced)
+  portfolioConcentration Boolean @default(false) // >10% in single issuer/industry
+
+  // Financial goals
+  shortTermGoals          String? // Current short-term financial needs
+  investmentIntent        String? // What do you intend to use this investment for?
+  longTermGoals           String? // Long-term investment goals
+  goalRegularPayments     Boolean @default(false)
+  goalCapitalAppreciation Boolean @default(false)
+  goalCapitalPreservation Boolean @default(false)
+  timeHorizon             String? // "1-5", "5-10", or "10+"
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  // 1NF: each past product is its own row instead of a comma-separated string
+  products InvestmentProduct[]
+}
+
+// 1NF decomposition: atomic values, one product per row
+model InvestmentProduct {
+  id          String @id @default(cuid())
+  productName String // e.g. "Stocks", "Bonds", "Mutual Funds", "ETFs"
+
+  experienceId String
+  experience   InvestmentExperience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STEP 4: Risk Profile
+// ═══════════════════════════════════════════════════════════════════
+// 2NF: Risk assessment is its own entity — describes how the client
+//       feels about risk, independent of their personal or financial info.
+
+model RiskProfile {
+  id String @id @default(cuid())
+
+  riskTolerance         RiskLevel
+  borrowingToInvest     Boolean @default(false)
+  maxAcceptableLoss     Int     // Percentage
+  recoveryTime          String
+  canWithstandTotalLoss Boolean @default(false)
+
+  // Money needed & redemption concern
+  moneyNeededTimeline    String?  // Years until money is needed
+  concernAboutRedemption Boolean  @default(false) // Concern about inability to redeem?
+  concernReason          String?  // If yes, why?
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STEP 5: Consent & Declarations
+// ═══════════════════════════════════════════════════════════════════
+// 2NF: Declarations/acknowledgments are about regulatory consent.
+// 3NF: Joint account, third party, and trusted contact were removed
+//       from here — they are separate entities on KycSubmission because
+//       jointAccountHolder depended on isJointAccount (transitive dep).
+//       Now: if a JointAccount record exists → it's a joint account.
+//       No record → not a joint account. The data IS the flag.
+
+model ConsentInfo {
+  id String @id @default(cuid())
+
+  // Regulatory declarations
+  isPEFP             Boolean @default(false)
+  isPEDP             Boolean @default(false)
+  isHIO              Boolean @default(false)
+  isReportingInsider Boolean @default(false)
+
+  // Client acknowledgments
+  acknowledgment1 Boolean @default(false)
+  acknowledgment2 Boolean @default(false)
+  acknowledgment3 Boolean @default(false)
+  acknowledgment4 Boolean @default(false)
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// 3NF DECOMPOSED ENTITIES
+// ═══════════════════════════════════════════════════════════════════
+// These were extracted from ConsentInfo to eliminate transitive
+// dependencies. Each describes a different person/entity, not the
+// consent form itself.
+//
+// Key insight: the EXISTENCE of a record serves as the boolean flag.
+// If a JointAccount row exists → it's a joint account.
+// If no TrustedContact row → no trusted contact was provided.
+// This eliminates redundant boolean + nullable string pairs.
+
+model JointAccount {
+  id                  String  @id @default(cuid())
+  holderFirstName     String
+  holderLastName      String
+  rightOfSurvivorship Boolean @default(false)
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model ThirdParty {
+  id                   String  @id @default(cuid())
+  firstName            String
+  lastName             String
+  address              String
+  city                 String
+  province             String
+  postalCode           String
+  country              String  @default("Canada")
+  hasFinancialInterest Boolean @default(false) // Does the 3rd party have financial interest in the account?
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model TrustedContact {
+  id    String  @id @default(cuid())
+  name  String
+  phone String?
+  email String?
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DOCUMENTS & COMPLIANCE (unchanged)
+// ═══════════════════════════════════════════════════════════════════
+// Already properly normalized — Document is 1:many, ComplianceReview is 1:1.
+
+model Document {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now())
+  type           DocumentType
+  fileName       String
+  filePath       String? // Temp path during generation
+  sharePointUrl  String? // After upload to SharePoint
+  adobeSignDocId String? // Transient document ID in Adobe Sign
+
+  submissionId String
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model ComplianceReview {
+  id               String    @id @default(cuid())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  reviewerName     String?
+  suitabilityNotes String? // Dealing rep's narrative
+  ccoApproval      Boolean   @default(false)
+  ccoName          String?
+  ccoApprovedAt    DateTime?
+  rejectionReason  String?
+
+  submissionId String        @unique
+  submission   KycSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
